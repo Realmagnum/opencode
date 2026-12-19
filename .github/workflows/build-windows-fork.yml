@@ -1,0 +1,50 @@
+name: Build Windows Desktop (Fork)
+
+on:
+  push:
+    branches: [build/windows-markdown-theme]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  OPENCODE_RUNE_VERSION: "2.6.4-mdtheme.1"
+  OPENCODE_RUNE_BUILD_CHANNEL: "dev"
+  OPENCODE_RUNE_BUNDLE_CLI: "0"
+
+jobs:
+  build-windows-x64:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /.gitignore
+            /packages/desktop/
+          sparse-checkout-cone-mode: false
+
+      - name: Install Rust toolchain
+        working-directory: packages/desktop
+        shell: bash
+        run: rustup toolchain install
+
+      - name: Check opencode-ui
+        working-directory: packages/desktop
+        shell: bash
+        run: cargo clippy --locked -p opencode-ui -- -D warnings
+
+      - name: Build Windows x64 desktop stage
+        working-directory: packages/desktop
+        shell: pwsh
+        run: |
+          apps/installer/scripts/package.ps1 -Out "$env:RUNNER_TEMP/stage" -Arch x64 -Profile release-thin -NoPgo -StageOnly
+
+      - name: Upload Windows x64 desktop build
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-desktop-windows-x64-mdtheme
+          path: ${{ runner.temp }}/stage/stage
+          retention-days: 7
