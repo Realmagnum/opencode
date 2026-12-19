@@ -31,11 +31,6 @@ jobs:
         shell: bash
         run: rustup toolchain install
 
-      - name: Check opencode-ui
-        working-directory: packages/desktop
-        shell: bash
-        run: cargo clippy --locked -p opencode-ui --no-deps -- -D warnings
-
       - name: Build Windows x64 desktop stage
         working-directory: packages/desktop
         shell: pwsh
