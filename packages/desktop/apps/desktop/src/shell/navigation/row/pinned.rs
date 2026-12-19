@@ -127,9 +127,14 @@ impl<'a> PinDetails<'a> {
         // instead of hiding it, since inactive titles share `p.muted`.
         let keep_status = hover_none && act_count > 0 && mark.is_some();
         let actions_in = if keep_status { (ACTIONS_END + actions_clear(act_count) - ROW_PR).max(0.0) } else { 0.0 };
+        let meta = if highlighted { p.muted } else { p.faint };
+        let age = self.age.map(AgeBucket::format);
+        let inline_time = if self.design.inline_time() { age.as_deref() } else { None };
+        let reserve_status = mark.is_some() || (inline_time.is_some() && !keep_status);
         let trail = ROW_PR
             + if draft.is_some() { DRAFT_W + ROW_GAP } else { 0.0 }
-            + if mark.is_some() { SLOT_W + ROW_GAP } else { 0.0 };
+            + if !keep_status { inline_time.map_or(0.0, |a| Design::time_width(a) + ROW_GAP) } else { 0.0 }
+            + if reserve_status { SLOT_W + ROW_GAP } else { 0.0 };
         let end_clear = if act_count > 0 && !keep_status { (ACTIONS_END + actions_clear(act_count) - trail).max(0.0) } else { 0.0 };
         let title_el = match title {
             PinTitle::Edit(field) => field,
@@ -171,8 +176,14 @@ impl<'a> PinDetails<'a> {
             let pinned = bar.pin(None, Some((ROW_H - ACTION_BTN) * 0.5), Some(ACTIONS_END), None);
             if always_show { pinned } else { pinned.group_opacity(0.0, 1.0) }
         });
-        let meta = if highlighted { p.muted } else { p.faint };
-        let age = self.age.map(AgeBucket::format);
+        let time_el = inline_time
+            .filter(|_| !keep_status)
+            .map(|a| fade_for_actions(Design::time_el(a, meta), always_show, hover_actions));
+        let status_el = match mark {
+            Some(m) => Some(status_slot(m, SLOT_W)),
+            None if inline_time.is_some() && !keep_status => Some(el().key("status").size(SLOT_W, SLOT_W)),
+            None => None,
+        };
         match self.design.second_line(p, self.project, self.server.as_deref(), age.as_deref(), meta) {
             // Matches `TabNavItem` (`pinned-area.tsx:545-565`, `tab-nav.css:1-8`): 20×20 slot 4 pt from end.
             None => item
@@ -180,7 +191,8 @@ impl<'a> PinDetails<'a> {
                 .center_y()
                 .child(title_el)
                 .children(draft)
-                .children(mark.map(|m| status_slot(m, SLOT_W)))
+                .children(time_el)
+                .children(status_el)
                 .children(inline),
             Some(line2) => {
                 let line1 = row()

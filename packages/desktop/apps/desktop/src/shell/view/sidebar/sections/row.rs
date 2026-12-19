@@ -428,18 +428,33 @@ fn build_pill(
     });
     let always_acts = acts.is_some() && (m.marked || hover_none);
     let hover_acts = acts.is_some() && !always_acts;
+    let design = m.line2.design;
+    let meta = if highlighted { p.muted } else { p.faint };
+    let age = m.line2.age.map(AgeBucket::format);
+    let inline_time = if !is_editing && drag_count.is_none() && design.inline_time() {
+        age.as_deref()
+    } else {
+        None
+    };
+    let trail_mr = if preview_only && !has_status { 0.0 } else { 18.0 + tail_extra };
     let title = match editing {
         Some(field) => row().key("title").grow(1.0).shrink().min_w(0.0).child(field),
         None if acts.is_some() => {
             let count = acts.as_ref().map_or(0, |(_, count)| *count);
             // The title fades out before the actions: `emph`, inset past them, takes over from
             // `rest` under the pointer, a swap that never moves the row. Marks in flow after the
-            // title (speaker, draft) already hold part of that room.
-            let in_flow = match (show_draft, m.heard.is_some()) {
-                (true, true) => 8.0 + 16.0 + 18.0 + tail_extra + 8.0 + 16.0,
-                (true, false) => 8.0 + 16.0 + 18.0 + tail_extra,
-                (false, true) => 8.0 + 16.0 + end_clear - 8.0,
-                (false, false) => 0.0,
+            // title (speaker, draft, inline time) already hold part of that room.
+            let in_flow = if let Some(a) = inline_time {
+                8.0 + Design::time_width(a) + trail_mr
+                    + if show_draft { 8.0 + 16.0 } else { 0.0 }
+                    + if m.heard.is_some() { 8.0 + 16.0 } else { 0.0 }
+            } else {
+                match (show_draft, m.heard.is_some()) {
+                    (true, true) => 8.0 + 16.0 + 18.0 + tail_extra + 8.0 + 16.0,
+                    (true, false) => 8.0 + 16.0 + 18.0 + tail_extra,
+                    (false, true) => 8.0 + 16.0 + end_clear - 8.0,
+                    (false, false) => 0.0,
+                }
             };
             let rest_clear = if in_flow == 0.0 && (m.active || has_mark || hover_none) {
                 end_clear
@@ -462,7 +477,7 @@ fn build_pill(
                 title.child(layer("rest", rest_clear).group_opacity(1.0, 0.0)).child(layer("emph", hover_clear).group_opacity(0.0, 1.0))
             }
         }
-        None if show_draft || m.heard.is_some() => {
+        None if show_draft || m.heard.is_some() || inline_time.is_some() => {
             row().key("title").grow(1.0).shrink().min_w(0.0).h_full().center_y().child(make_label().truncate_fade_width(TITLE_FADE / font.size))
         }
         None if m.active || has_mark || drag_count.is_some() || hover_none => {
@@ -556,12 +571,10 @@ fn build_pill(
         _ if hover_acts => mark.group_opacity(1.0, 0.0),
         _ => mark,
     };
-    let speaker = m.heard.map(|id| give_way(super::super::pins::speaker_mark(p, id).mr(if show_draft { 0.0 } else { end_clear - 8.0 })));
-    let draft_badge = show_draft.then(|| give_way(el().key("draft-badge").size(16.0, 16.0).center().mr(if preview_only && !has_status { 0.0 } else { 18.0 + tail_extra }).child(super::super::pins::draft_mark(p))));
+    let speaker = m.heard.map(|id| give_way(super::super::pins::speaker_mark(p, id).mr(if show_draft || inline_time.is_some() { 0.0 } else { end_clear - 8.0 })));
+    let draft_badge = show_draft.then(|| give_way(el().key("draft-badge").size(16.0, 16.0).center().mr(if inline_time.is_some() { 0.0 } else { trail_mr }).child(super::super::pins::draft_mark(p))));
+    let time_badge = inline_time.map(|a| give_way(Design::time_el(a, meta).mr(trail_mr)));
     // Show on row's second line, under the title, as on Recent's rows.
-    let design = m.line2.design;
-    let meta = if m.active || m.picked { p.muted } else { p.faint };
-    let age = m.line2.age.map(AgeBucket::format);
     let line2 = design.second_line(p, m.line2.project, m.line2.server.as_deref(), age.as_deref(), meta);
     let two = line2.is_some();
     let row_h = if two { TWO_LINE_H } else { super::ROW_H };
@@ -579,7 +592,7 @@ fn build_pill(
         let line1 = row().key("line1").w_full().h(16.0).gap(8.0).center_y().child(title).children(speaker).children(draft_badge);
         pill.child(col().key("lines").grow(1.0).shrink().min_w(0.0).gap(LINE_GAP).child(line1).children(line2))
     } else {
-        pill.child(title).children(speaker).children(draft_badge)
+        pill.child(title).children(speaker).children(draft_badge).children(time_badge)
     };
     let acts = acts.map(|(bar, _)| {
         let bar = bar.pin(None, Some((super::ROW_H - ACTION_BTN) * 0.5), Some(acts_end), None);

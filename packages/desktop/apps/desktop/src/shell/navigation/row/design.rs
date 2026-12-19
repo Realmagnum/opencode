@@ -33,7 +33,7 @@ impl Shown {
 pub(crate) enum Design {
     /// Project tile, title, status.
     Plain,
-    /// Project tile, title, status; the age below.
+    /// Project tile, title, age, status (one line).
     Time,
     /// Title, status; the project below.
     Project,
@@ -64,9 +64,24 @@ impl Design {
         }
     }
 
-    /// Whatever Show on row adds goes on a second line, so the title's line keeps only the status.
+    /// Whatever Show on row adds goes on a second line, except Time alone which sits inline.
     pub(crate) fn two_line(self) -> bool {
-        self != Self::Plain
+        !matches!(self, Self::Plain | Self::Time)
+    }
+
+    /// Whether the age sits inline at the end of the title's line (time alone, no second line).
+    pub(crate) fn inline_time(self) -> bool {
+        self == Self::Time
+    }
+
+    /// Formats a row's relative age with tabular numerals.
+    pub(crate) fn time_el(age: &str, color: Color) -> El {
+        text(age.to_owned()).key("time").font(TIME).color(color)
+    }
+
+    /// Measures the rendered width of an age label formatted with `TIME`.
+    pub(crate) fn time_width(age: &str) -> f32 {
+        rune::text::measure(age, &[], TIME, None).0
     }
 
     pub(crate) fn height(self) -> f32 {
@@ -110,7 +125,7 @@ impl Design {
         }
         let server = server.filter(|_| self.shows_server());
         let project = self.shows_project().then_some(project);
-        let age = age.filter(|_| self.shows_time()).map(|a| text(a.to_owned()).key("time").font(TIME).color(meta));
+        let age = age.filter(|_| self.shows_time()).map(|a| Self::time_el(a, meta));
         let line = row().key("line2").w_full().h(16.0).gap(8.0).center_y();
         if server.is_none() && project.is_none() {
             return Some(line.children(age));
@@ -134,4 +149,28 @@ impl Design {
 
 fn meta_text(s: &str, color: Color) -> El {
     fade(text(s.to_owned()).font(SUB_META).color(color).shrink().min_w(0.0), SUB_META).dir(rune::Direction::Auto)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn time_alone_is_one_line_with_inline_time() {
+        let cases = [
+            (Design::Plain, false, false, 28.0),
+            (Design::Time, false, true, 28.0),
+            (Design::Project, true, false, TWO_LINE_H),
+            (Design::Server, true, false, TWO_LINE_H),
+            (Design::TimeProject, true, false, TWO_LINE_H),
+            (Design::TimeServer, true, false, TWO_LINE_H),
+            (Design::ProjectServer, true, false, TWO_LINE_H),
+            (Design::All, true, false, TWO_LINE_H),
+        ];
+        for (design, two_line, inline_time, height) in cases {
+            assert_eq!(design.two_line(), two_line);
+            assert_eq!(design.inline_time(), inline_time);
+            assert_eq!(design.height(), height);
+        }
+    }
 }
