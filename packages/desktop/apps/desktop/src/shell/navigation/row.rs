@@ -323,7 +323,11 @@ fn render_session_row(
             };
             // A draft takes the status column when there's no mark, as side tabs' rows do.
             let draft_beside = has_draft && mark.is_some();
-            let trail = 16.0 + if draft_beside { 22.0 } else { 0.0 };
+            let age_label = age.map(AgeBucket::format);
+            let inline_time = if design.inline_time() { age_label.as_deref() } else { None };
+            let trail = 16.0
+                + if draft_beside { 22.0 } else { 0.0 }
+                + inline_time.map_or(0.0, |a| Design::time_width(a) + 6.0);
             let always_show_actions = act_count > 0 && (marked || hover_none);
             let hover_actions = act_count > 0 && !always_show_actions;
             // On touch (`hover_none`), inline actions stay visible; keep the status mark beside them
@@ -384,6 +388,7 @@ fn render_session_row(
                         .gap(6.0)
                         .center_y()
                         .children((draft_beside && !keep_status).then(|| el().key("nav-row-draft").size(16.0, 16.0).center().child(crate::view::sidebar::pins::draft_mark(p))))
+                        .children(inline_time.filter(|_| !keep_status).map(|a| Design::time_el(a, meta)))
                         .child(el().key("nav-row-status").size(16.0, 16.0).center().children(match mark {
                             Some(mark) => Some(mark),
                             None if has_draft => Some(crate::view::sidebar::pins::draft_mark(p)),
@@ -397,7 +402,6 @@ fn render_session_row(
                     }
                 })
                 .children(inline);
-            let age_label = age.map(AgeBucket::format);
             let line2 = design.second_line(p, &info.project_name, server_label.as_deref(), age_label.as_deref(), meta);
             let hidden = sr.hidden_until_reply.then(|| fade(text(t!("navigation.archived.hidden")).font(SUB_META).color(p.faint), SUB_META));
             let stack = col().grow(1.0).shrink().min_w(0.0).gap(design.line_gap()).child(line1).children(line2).children(hidden);
