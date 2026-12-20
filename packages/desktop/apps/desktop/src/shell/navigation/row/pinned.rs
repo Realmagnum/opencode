@@ -176,24 +176,25 @@ impl<'a> PinDetails<'a> {
             let pinned = bar.pin(None, Some((ROW_H - ACTION_BTN) * 0.5), Some(ACTIONS_END), None);
             if always_show { pinned } else { pinned.group_opacity(0.0, 1.0) }
         });
-        let time_el = inline_time
-            .filter(|_| !keep_status)
-            .map(|a| fade_for_actions(Design::time_el(a, meta), always_show, hover_actions));
-        let status_el = match mark {
-            Some(m) => Some(status_slot(m, SLOT_W)),
-            None if inline_time.is_some() && !keep_status => Some(el().key("status").size(SLOT_W, SLOT_W)),
-            None => None,
-        };
         match self.design.second_line(p, self.project, self.server.as_deref(), age.as_deref(), meta) {
             // Matches `TabNavItem` (`pinned-area.tsx:545-565`, `tab-nav.css:1-8`): 20×20 slot 4 pt from end.
-            None => item
-                .h(ROW_H)
-                .center_y()
-                .child(title_el)
-                .children(draft)
-                .children(time_el)
-                .children(status_el)
-                .children(inline),
+            None => {
+                let time_el = inline_time
+                    .filter(|_| !keep_status)
+                    .map(|a| fade_for_actions(Design::time_el(a, meta), always_show, hover_actions));
+                let status_el = match mark {
+                    Some(m) => Some(status_slot(m, SLOT_W)),
+                    None if inline_time.is_some() && !keep_status => Some(el().key("status").size(SLOT_W, SLOT_W)),
+                    None => None,
+                };
+                item.h(ROW_H)
+                    .center_y()
+                    .child(title_el)
+                    .children(draft)
+                    .children(time_el)
+                    .children(status_el)
+                    .children(inline)
+            }
             Some(line2) => {
                 let line1 = row()
                     .key("line1")
