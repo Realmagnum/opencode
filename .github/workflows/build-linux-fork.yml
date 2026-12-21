@@ -1,0 +1,63 @@
+name: Build Linux Desktop (Fork)
+
+on:
+  push:
+    branches: [build/linux-markdown-theme]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  OPENCODE_RUNE_VERSION: "2.6.4-mdtheme.1"
+  OPENCODE_RUNE_BUILD_CHANNEL: "dev"
+  OPENCODE_RUNE_BUNDLE_CLI: "0"
+
+jobs:
+  build-linux-x64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /.gitignore
+            /packages/desktop/
+          sparse-checkout-cone-mode: false
+
+      - name: Install Rust toolchain
+        working-directory: packages/desktop
+        shell: bash
+        run: rustup toolchain install
+
+      - name: Install Linux build dependencies
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang cmake pkg-config nasm binutils zstd jq \
+            libfontconfig1-dev libxkbcommon-dev libwayland-dev libx11-dev libxcb1-dev libdbus-1-dev libudev-dev libssl-dev rpm squashfs-tools
+          bash packages/desktop/scripts/setup-linux-zig-cc.sh --glibc 2.31 --mode desktop
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/desktop
+          shared-key: linux-x64-mdtheme
+          cache-on-failure: true
+
+      - name: Build and package Linux x64 desktop
+        working-directory: packages/desktop
+        shell: bash
+        run: |
+          apps/desktop/scripts/set-crate-version.sh "$PWD" "$OPENCODE_RUNE_VERSION"
+          cargo build --locked -p opencode-desktop --profile release-thin
+          mkdir -p "$RUNNER_TEMP/out"
+          OPENCODE_RUNE_MAX_GLIBC=2.31 OPENCODE_LINUX_REQUIRE_ZST=1 \
+            bash apps/desktop/scripts/package-linux.sh "target/release-thin/opencode-desktop" "$RUNNER_TEMP/out"
+
+      - name: Upload Linux x64 desktop build
+        uses: actions/upload-artifact@v4
+        with:
+          name: opencode-desktop-linux-x64-mdtheme
+          path: ${{ runner.temp }}/out
+          retention-days: 7
