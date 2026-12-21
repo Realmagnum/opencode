@@ -27,6 +27,9 @@ pub(crate) fn apply(mut md: MarkdownStyle, p: &Pal) -> MarkdownStyle {
     if let Some(c) = token(dark, "markdown-strong") {
         md = md.strong_color(c);
     }
+    if let Some(c) = opt(dark, "markdown-emph", Some("markdown-emphasis")) {
+        md = md.emphasis_color(c);
+    }
     if let Some(c) = token(dark, "markdown-code") {
         md = md.inline_code_text(c);
     }
@@ -46,6 +49,12 @@ pub(crate) fn apply(mut md: MarkdownStyle, p: &Pal) -> MarkdownStyle {
     }
     if let Some(c) = opt(dark, "markdown-horizontal-rule", Some("markdown-rule")) {
         md = md.rule(c);
+    }
+    if let Some(c) = token(dark, "markdown-list-item") {
+        md = md.list_bullet_color(c);
+    }
+    if let Some(c) = token(dark, "markdown-list-enumeration") {
+        md = md.list_number_color(c);
     }
     md
 }
