@@ -16,6 +16,9 @@ use crate::palette::Pal;
 pub struct MarkdownTokens {
     pub heading: Option<Color>,
     pub strong: Option<Color>,
+    pub emphasis: Option<Color>,
+    pub list_bullet: Option<Color>,
+    pub list_number: Option<Color>,
     pub code: Option<Color>,
     pub code_bg: Option<Color>,
     pub link: Option<Color>,
@@ -31,6 +34,11 @@ impl MarkdownTokens {
     pub(crate) fn from_theme(theme: &Theme) -> Option<Self> {
         let heading = theme.try_color("markdown-heading");
         let strong = theme.try_color("markdown-strong");
+        let emphasis = theme
+            .try_color("markdown-emph")
+            .or_else(|| theme.try_color("markdown-emphasis"));
+        let list_bullet = theme.try_color("markdown-list-item");
+        let list_number = theme.try_color("markdown-list-enumeration");
         let code = theme.try_color("markdown-code");
         let code_bg = theme.try_color("markdown-code-background");
         let link = theme.try_color("markdown-link");
@@ -44,6 +52,9 @@ impl MarkdownTokens {
             .or_else(|| theme.try_color("markdown-rule"));
         if heading.is_none()
             && strong.is_none()
+            && emphasis.is_none()
+            && list_bullet.is_none()
+            && list_number.is_none()
             && code.is_none()
             && code_bg.is_none()
             && link.is_none()
@@ -54,7 +65,20 @@ impl MarkdownTokens {
         {
             return None;
         }
-        Some(Self { heading, strong, code, code_bg, link, link_hover, quote_text, quote_rule, rule })
+        Some(Self {
+            heading,
+            strong,
+            emphasis,
+            list_bullet,
+            list_number,
+            code,
+            code_bg,
+            link,
+            link_hover,
+            quote_text,
+            quote_rule,
+            rule,
+        })
     }
 }
 
@@ -69,6 +93,15 @@ pub(crate) fn apply(mut md: MarkdownStyle, p: &Pal) -> MarkdownStyle {
     }
     if let Some(c) = m.strong {
         md = md.strong_color(c);
+    }
+    if let Some(c) = m.emphasis {
+        md = md.emphasis_color(c);
+    }
+    if let Some(c) = m.list_bullet {
+        md = md.list_bullet_color(c);
+    }
+    if let Some(c) = m.list_number {
+        md = md.list_number_color(c);
     }
     if let Some(c) = m.code {
         md = md.inline_code_text(c);
